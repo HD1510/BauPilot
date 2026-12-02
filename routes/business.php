@@ -17,6 +17,7 @@ use App\Http\Controllers\Sales\ProjectInvoiceController;
 use App\Http\Controllers\Sales\ProjectSubResourceController;
 use App\Http\Controllers\SiteReports\SiteReportController;
 use App\Http\Controllers\Times\TimeEntryController;
+use App\Http\Controllers\Times\WorkTimeController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -111,6 +112,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('time-entries/from-assignments', [TimeEntryController::class, 'fromAssignments'])->name('time-entries.from-assignments');
     Route::patch('time-entries/{time_entry}', [TimeEntryController::class, 'update'])->name('time-entries.update');
     Route::delete('time-entries/{time_entry}', [TimeEntryController::class, 'destroy'])->name('time-entries.destroy');
+
+    // Arbeitszeitaufzeichnung: Monatsblatt je Mitarbeiter
+    Route::get('work-times', [WorkTimeController::class, 'index'])->name('work-times.index');
+    Route::get('work-times/{employee}', [WorkTimeController::class, 'show'])->name('work-times.show');
+    Route::get('work-times/{employee}/print', [WorkTimeController::class, 'print'])->name('work-times.print');
+    Route::put('work-times/{employee}/days/{date}', [WorkTimeController::class, 'updateDay'])->name('work-times.days.update');
+    Route::delete('work-times/{employee}/days/{date}', [WorkTimeController::class, 'destroyDay'])->name('work-times.days.destroy');
+    Route::post('work-times/{employee}/fill', [WorkTimeController::class, 'fill'])->name('work-times.fill');
+    Route::patch('work-times/{employee}/schedule', [WorkTimeController::class, 'schedule'])->name('work-times.schedule');
+    Route::post('work-times/{employee}/overtime', [WorkTimeController::class, 'bookOvertime'])->name('work-times.overtime');
 
     // Regieberichte (M9): Nummernkreis, Unterschrift, Sperre
     Route::get('site-reports', [SiteReportController::class, 'index'])->name('site-reports.index');

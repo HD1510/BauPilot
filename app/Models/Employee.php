@@ -33,6 +33,8 @@ use Illuminate\Support\Carbon;
  * @property bool $active
  * @property bool $plannable
  * @property string|null $notes
+ * @property array<int, mixed>|null $target_hours
+ * @property string $work_start
  * @property int $lock_version
  */
 #[Fillable([
@@ -49,11 +51,16 @@ use Illuminate\Support\Carbon;
     'active',
     'plannable',
     'notes',
+    'target_hours',
+    'work_start',
 ])]
 class Employee extends Model implements HasDocuments
 {
     /** @use HasFactory<EmployeeFactory> */
     use BelongsToCompany, HasFactory, HasLockVersion, TracksUserStamps;
+
+    /** @var list<float> Mo–So */
+    public const DEFAULT_TARGET_HOURS = [10.0, 10.0, 10.0, 10.0, 0.0, 0.0, 0.0];
 
     protected function casts(): array
     {
@@ -65,6 +72,7 @@ class Employee extends Model implements HasDocuments
             'calc_hourly_rate' => 'decimal:2',
             'active' => 'boolean',
             'plannable' => 'boolean',
+            'target_hours' => 'array',
             'lock_version' => 'integer',
         ];
     }
@@ -91,6 +99,50 @@ class Employee extends Model implements HasDocuments
     public function timeEntries(): HasMany
     {
         return $this->hasMany(TimeEntry::class);
+    }
+
+    /** @return HasMany<WorkDay, $this> */
+    public function workDays(): HasMany
+    {
+        return $this->hasMany(WorkDay::class);
+    }
+
+    /**
+     * Sollstunden je Wochentag, Montag bis Sonntag. Ohne eigene
+     * Einstellung gilt die Vier-Tage-Woche: Mo–Do je 10 Stunden.
+     *
+     * @return list<float>
+     */
+    public function targetHours(): array
+    {
+        $stored = $this->target_hours;
+
+        if (! is_array($stored) || count($stored) !== 7) {
+            return self::DEFAULT_TARGET_HOURS;
+        }
+
+        $hours = [];
+
+        foreach ($stored as $value) {
+            $hours[] = is_numeric($value) ? (float) $value : 0.0;
+        }
+
+        return $hours;
+    }
+
+    /**
+     * Übliche Länge eines Arbeitstags — für Tage ohne Soll (z. B. ein
+     * gearbeiteter Freitag in der Vier-Tage-Woche).
+     */
+    public function regularDayHours(): float
+    {
+        $longest = 0.0;
+
+        foreach ($this->targetHours() as $hours) {
+            $longest = max($longest, $hours);
+        }
+
+        return $longest > 0 ? $longest : 8.0;
     }
 
     /** @return HasMany<OvertimeEntry, $this> */

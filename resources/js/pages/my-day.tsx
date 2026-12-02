@@ -171,6 +171,14 @@ export default function MyDay({
                             Zeiten erfassen oder ändern
                         </Link>
                     </Button>
+                    {employee !== null && (
+                        <Link
+                            href="/work-times"
+                            className="text-sm text-muted-foreground underline underline-offset-2"
+                        >
+                            Mein Monatsblatt (Arbeitszeit)
+                        </Link>
+                    )}
                 </section>
 
                 <section className="flex flex-col gap-2">

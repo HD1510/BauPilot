@@ -19,6 +19,7 @@ import {
     Package,
     SquareCheckBig,
     Tags,
+    Timer,
     Truck,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -63,6 +64,11 @@ const mainNavItems: NavItem[] = [
         title: 'Zeiten',
         href: '/time-entries',
         icon: Clock,
+    },
+    {
+        title: 'Arbeitszeit',
+        href: '/work-times',
+        icon: Timer,
     },
     {
         title: 'Firmen',
