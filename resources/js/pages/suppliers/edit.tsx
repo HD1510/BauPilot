@@ -1,6 +1,8 @@
 import { Head, router } from '@inertiajs/react';
 import { Archive, ArchiveRestore, Trash2 } from 'lucide-react';
 import Heading from '@/components/heading';
+import { PartnerMails } from '@/components/inbox/partner-mails';
+import type { PartnerMail } from '@/components/inbox/partner-mails';
 import { SupplierForm } from '@/components/master-data/supplier-form';
 import type {
     CostTypeOption,
@@ -13,12 +15,15 @@ type Props = {
     supplier: SupplierFormValues & { id: number; active: boolean };
     costTypes: CostTypeOption[];
     canWrite: boolean;
+    // null: keine Berechtigung für den Posteingang (Rolle Baustelle).
+    mails: PartnerMail[] | null;
 };
 
 export default function SuppliersEdit({
     supplier,
     costTypes,
     canWrite,
+    mails,
 }: Props) {
     return (
         <>
@@ -86,6 +91,8 @@ export default function SuppliersEdit({
                     submitLabel="Änderungen speichern"
                     disabled={!canWrite || !supplier.active}
                 />
+
+                {mails !== null && <PartnerMails mails={mails} />}
             </div>
         </>
     );

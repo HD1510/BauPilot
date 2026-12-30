@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $name
  * @property string $normalized_name
  * @property string|null $short_code
+ * @property string|null $email
  * @property int $payment_target_days
  * @property int|null $default_cost_type_id
  * @property numeric-string|null $skonto_percent
@@ -29,7 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $notes
  * @property int $lock_version
  */
-#[Fillable(['name', 'short_code', 'payment_target_days', 'default_cost_type_id', 'skonto_percent', 'skonto_days', 'active', 'notes', 'source_ref'])]
+#[Fillable(['name', 'short_code', 'email', 'payment_target_days', 'default_cost_type_id', 'skonto_percent', 'skonto_days', 'active', 'notes', 'source_ref'])]
 class Supplier extends Model
 {
     /** @use HasFactory<SupplierFactory> */

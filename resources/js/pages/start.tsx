@@ -10,10 +10,13 @@ import {
     Settings,
     TriangleAlert,
     Undo2,
+    UserPlus,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import Heading from '@/components/heading';
+import { AssignPartnerDialog } from '@/components/inbox/assign-partner-dialog';
+import type { PartnerOption } from '@/components/inbox/assign-partner-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -34,6 +37,16 @@ type Message = {
     done: boolean;
     sorting: boolean;
     customer: { id: number; name: string } | null;
+    supplier: { id: number; name: string } | null;
+    partner_source: 'address' | 'domain' | 'name' | 'manual' | null;
+};
+
+// Woran die Zuordnung erkannt wurde – als Hinweis an der Kennzeichnung.
+const partnerSourceLabels: Record<string, string> = {
+    address: 'Erkannt an der E-Mail-Adresse',
+    domain: 'Erkannt an der Firmen-Domain',
+    name: 'Erkannt am Absendernamen',
+    manual: 'Von Hand zugeordnet',
 };
 
 type Props = {
@@ -48,6 +61,8 @@ type Props = {
     messages: Message[];
     doneCount: number;
     showDone: boolean;
+    // Erst geladen, wenn der Zuordnen-Dialog geöffnet wird.
+    partners?: PartnerOption[];
 };
 
 // Werbung liest niemand zuerst – die Gruppe startet zugeklappt.
@@ -123,12 +138,14 @@ export default function Start({
     messages,
     doneCount,
     showDone,
+    partners,
 }: Props) {
     const { auth } = usePage().props;
     const [now] = useState(() => new Date());
     const [filter, setFilter] = useState<string>('all');
     const [fetching, setFetching] = useState(false);
     const [collapsed, setCollapsed] = useState<string[]>(COLLAPSED_BY_DEFAULT);
+    const [assigning, setAssigning] = useState<number | null>(null);
 
     const open = useMemo(
         () => messages.filter((message) => !message.done),
@@ -381,6 +398,11 @@ export default function Start({
                                                                 categories
                                                             }
                                                             now={now}
+                                                            onAssign={() =>
+                                                                setAssigning(
+                                                                    message.id,
+                                                                )
+                                                            }
                                                         />
                                                     ),
                                                 )}
@@ -431,6 +453,14 @@ export default function Start({
                     )}
                 </section>
             </div>
+
+            <AssignPartnerDialog
+                message={
+                    messages.find((message) => message.id === assigning) ?? null
+                }
+                partners={partners}
+                onClose={() => setAssigning(null)}
+            />
         </>
     );
 }
@@ -504,11 +534,15 @@ function MessageRow({
     message,
     categories,
     now,
+    onAssign,
 }: {
     message: Message;
     categories: Category[];
     now: Date;
+    onAssign: () => void;
 }) {
+    const sourceHint = partnerSourceLabels[message.partner_source ?? ''];
+
     const update = (data: { done?: boolean; category?: string }) =>
         router.patch(`/inbox/${message.id}`, data, {
             preserveScroll: true,
@@ -568,8 +602,19 @@ function MessageRow({
                         <Badge variant="secondary" asChild>
                             <Link
                                 href={`/customers/${message.customer.id}/edit`}
+                                title={sourceHint}
                             >
                                 Kunde: {message.customer.name}
+                            </Link>
+                        </Badge>
+                    )}
+                    {message.supplier && (
+                        <Badge variant="secondary" asChild>
+                            <Link
+                                href={`/suppliers/${message.supplier.id}/edit`}
+                                title={sourceHint}
+                            >
+                                Lieferant: {message.supplier.name}
                             </Link>
                         </Badge>
                     )}
@@ -632,6 +677,16 @@ function MessageRow({
                             </option>
                         ))}
                     </select>
+                    <button
+                        type="button"
+                        onClick={onAssign}
+                        className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                    >
+                        <UserPlus className="size-3.5" />
+                        {message.customer || message.supplier
+                            ? 'Zuordnung ändern'
+                            : 'Zuordnen'}
+                    </button>
                     {message.sorting && (
                         <span className="text-xs text-muted-foreground">
                             wird noch sortiert …

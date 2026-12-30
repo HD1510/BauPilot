@@ -36,12 +36,19 @@ class RuleCategorizer
     /**
      * @param  list<MailRule>  $rules  eigene Regeln der Firma, in Rangfolge
      */
-    public function categorize(string $subject, string $text, ?string $fromEmail, bool $knownCustomer, array $rules = [], ?string $fromName = null): CategorizedMail
-    {
+    public function categorize(
+        string $subject,
+        string $text,
+        ?string $fromEmail,
+        bool $knownCustomer,
+        array $rules = [],
+        ?string $fromName = null,
+        bool $knownSupplier = false,
+    ): CategorizedMail {
         $rule = $this->matchingRule($rules, $subject, $text, $fromEmail, $fromName);
         $category = $rule !== null
             ? $rule->category
-            : $this->category(mb_strtolower($subject), mb_strtolower($text), (string) $fromEmail, $knownCustomer);
+            : $this->category(mb_strtolower($subject), mb_strtolower($text), (string) $fromEmail, $knownCustomer, $knownSupplier);
 
         return new CategorizedMail($category, null, $this->needsAction($category), $rule?->id);
     }
@@ -69,7 +76,7 @@ class RuleCategorizer
         return null;
     }
 
-    private function category(string $subject, string $text, string $fromEmail, bool $knownCustomer): MailCategory
+    private function category(string $subject, string $text, string $fromEmail, bool $knownCustomer, bool $knownSupplier): MailCategory
     {
         foreach (self::ADVERTISING_SENDERS as $prefix) {
             if (str_starts_with($fromEmail, $prefix)) {
@@ -88,6 +95,11 @@ class RuleCategorizer
             }
         }
 
-        return $knownCustomer ? MailCategory::Customer : MailCategory::Other;
+        // Ohne Stichwort entscheidet, wer schreibt: bekannter Kunde oder Lieferant.
+        return match (true) {
+            $knownCustomer => MailCategory::Customer,
+            $knownSupplier => MailCategory::Offer,
+            default => MailCategory::Other,
+        };
     }
 }

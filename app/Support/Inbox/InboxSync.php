@@ -2,8 +2,6 @@
 
 namespace App\Support\Inbox;
 
-use App\Models\Customer;
-use App\Models\CustomerContact;
 use App\Models\InboxMessage;
 use App\Models\Mailbox;
 use App\Models\MailRule;
@@ -82,7 +80,7 @@ class InboxSync
         }
 
         $pending = InboxMessage::query()
-            ->with('customer:id,name')
+            ->with(['customer:id,name', 'supplier:id,name'])
             ->where('sorted_by', InboxMessage::SORTED_BY_RULES)
             ->whereNotNull('body')
             ->orderByDesc('received_at')
@@ -100,7 +98,11 @@ class InboxSync
                     'subject' => (string) $message->subject,
                     'text' => (string) $message->body,
                     'attachments' => $message->has_attachments,
-                    'customer' => $message->customer?->name,
+                    'partner' => match (true) {
+                        $message->customer !== null => 'Kunde '.$message->customer->name,
+                        $message->supplier !== null => 'Lieferant '.$message->supplier->name,
+                        default => null,
+                    },
                 ];
             }
 
@@ -236,7 +238,7 @@ class InboxSync
             ->pluck('message_key')
             ->flip();
 
-        $customers = $this->customersByEmail();
+        $partners = PartnerDirectory::load();
         $rules = MailRule::prioritized();
         $created = 0;
 
@@ -245,8 +247,16 @@ class InboxSync
                 continue;
             }
 
-            $customerId = $mail->fromEmail === null ? null : ($customers[$mail->fromEmail] ?? null);
-            $sorted = $this->rules->categorize($mail->subject, $mail->preview, $mail->fromEmail, $customerId !== null, $rules, $mail->fromName);
+            $partner = $partners->match($mail->fromEmail, $mail->fromName);
+            $sorted = $this->rules->categorize(
+                $mail->subject,
+                $mail->preview,
+                $mail->fromEmail,
+                $partner?->is(PartnerMatch::KIND_CUSTOMER) === true,
+                $rules,
+                $mail->fromName,
+                $partner?->is(PartnerMatch::KIND_SUPPLIER) === true,
+            );
 
             // firstOrCreate: läuft der Morgenabruf gleichzeitig mit einem
             // Klick auf „Jetzt abrufen", entsteht trotzdem kein Doppelter.
@@ -262,7 +272,9 @@ class InboxSync
                 'has_attachments' => $mail->hasAttachments,
                 'web_link' => $mail->webLink,
                 'received_at' => $mail->receivedAt,
-                'customer_id' => $customerId,
+                'customer_id' => $partner?->customerId(),
+                'supplier_id' => $partner?->supplierId(),
+                'partner_source' => $partner?->source,
                 'mail_rule_id' => $sorted->ruleId,
             ]);
 
@@ -272,28 +284,6 @@ class InboxSync
         }
 
         return $created;
-    }
-
-    /**
-     * Absender-Adressen aus den Stammdaten: Kunde und Ansprechpersonen.
-     *
-     * @return array<string, int>
-     */
-    private function customersByEmail(): array
-    {
-        $map = [];
-
-        foreach (CustomerContact::query()->whereNotNull('email')->get(['customer_id', 'email']) as $contact) {
-            $map[mb_strtolower(trim((string) $contact->email))] = $contact->customer_id;
-        }
-
-        foreach (Customer::query()->whereNotNull('email')->get(['id', 'email']) as $customer) {
-            $map[mb_strtolower(trim((string) $customer->email))] = $customer->id;
-        }
-
-        unset($map['']);
-
-        return $map;
     }
 
     private function accessToken(Mailbox $mailbox): string

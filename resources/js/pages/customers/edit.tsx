@@ -2,6 +2,8 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Archive, ArchiveRestore, Trash2 } from 'lucide-react';
 import { confirmDelete } from '@/lib/confirm-delete';
 import Heading from '@/components/heading';
+import { PartnerMails } from '@/components/inbox/partner-mails';
+import type { PartnerMail } from '@/components/inbox/partner-mails';
 import InputError from '@/components/input-error';
 import { CustomerForm } from '@/components/master-data/customer-form';
 import type { CustomerFormValues } from '@/components/master-data/customer-form';
@@ -22,9 +24,16 @@ type Props = {
     customer: CustomerFormValues & { id: number; archived: boolean };
     contacts: Contact[];
     canWrite: boolean;
+    // null: keine Berechtigung für den Posteingang (Rolle Baustelle).
+    mails: PartnerMail[] | null;
 };
 
-export default function CustomersEdit({ customer, contacts, canWrite }: Props) {
+export default function CustomersEdit({
+    customer,
+    contacts,
+    canWrite,
+    mails,
+}: Props) {
     return (
         <>
             <Head title={`Kunde: ${customer.name}`} />
@@ -145,6 +154,8 @@ export default function CustomersEdit({ customer, contacts, canWrite }: Props) {
                 </div>
 
                 {canWrite && <AddContactForm customerId={customer.id} />}
+
+                {mails !== null && <PartnerMails mails={mails} />}
             </div>
         </>
     );

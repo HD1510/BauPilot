@@ -5,10 +5,14 @@ namespace App\Http\Controllers\Inbox;
 use App\Enums\MailCategory;
 use App\Http\Controllers\Controller;
 use App\Jobs\SortInboxMessages;
+use App\Models\Customer;
 use App\Models\InboxMessage;
 use App\Models\Mailbox;
+use App\Models\Supplier;
 use App\Support\Inbox\InboxSync;
 use App\Support\Inbox\MailboxException;
+use App\Support\Inbox\PartnerAssigner;
+use App\Support\Inbox\PartnerMatch;
 use App\Support\Tenancy\CompanyContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,14 +53,16 @@ class InboxController extends Controller
         });
     }
 
-    public function update(Request $request, InboxMessage $message): RedirectResponse
+    public function update(Request $request, InboxMessage $message, PartnerAssigner $assigner): RedirectResponse
     {
         Gate::authorize('update', InboxMessage::class);
 
         $validated = $request->validate([
             'done' => ['sometimes', 'boolean'],
             'category' => ['sometimes', Rule::enum(MailCategory::class)],
-        ], [], ['category' => 'Kategorie']);
+            // „customer:12" / „supplier:5" oder null zum Lösen.
+            'partner' => ['sometimes', 'nullable', 'string', 'regex:/^(customer|supplier):\d+$/'],
+        ], [], ['category' => 'Kategorie', 'partner' => 'Zuordnung']);
 
         if (array_key_exists('done', $validated)) {
             $done = (bool) $validated['done'];
@@ -74,7 +80,35 @@ class InboxController extends Controller
 
         $message->save();
 
-        return back();
+        if (! array_key_exists('partner', $validated)) {
+            return back();
+        }
+
+        if ($validated['partner'] === null) {
+            $assigner->clear($message);
+
+            return back()->with('success', 'Zuordnung gelöst.');
+        }
+
+        [$kind, $id] = explode(':', $validated['partner']);
+
+        // Über den Mandanten-Scope: Partner fremder Firmen gibt es hier nicht.
+        $partner = $kind === PartnerMatch::KIND_CUSTOMER
+            ? Customer::query()->find((int) $id)
+            : Supplier::query()->find((int) $id);
+
+        if ($partner === null) {
+            return back()->withErrors(['partner' => 'Diesen Kunden bzw. Lieferanten gibt es nicht (mehr).']);
+        }
+
+        $others = $assigner->assign($message, $partner);
+
+        return back()->with('success', "Zugeordnet zu {$partner->name}.".match (true) {
+            $message->from_email === null => '',
+            $others === 0 => ' Künftige E-Mails dieses Absenders werden automatisch zugeordnet.',
+            $others === 1 => ' 1 weitere E-Mail dieses Absenders wurde mit zugeordnet.',
+            default => " {$others} weitere E-Mails dieses Absenders wurden mit zugeordnet.",
+        });
     }
 
     public function doneAll(Request $request): RedirectResponse

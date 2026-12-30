@@ -9,6 +9,7 @@ use App\Models\Offer;
 use App\Models\OutgoingInvoice;
 use App\Models\Project;
 use App\Support\Duplicates\DuplicateFinder;
+use App\Support\Inbox\PartnerMails;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -79,7 +80,7 @@ class CustomerController extends Controller
             ->with('success', "Kunde „{$customer->name}“ wurde angelegt.");
     }
 
-    public function edit(Customer $customer): Response
+    public function edit(Customer $customer, PartnerMails $mails): Response
     {
         Gate::authorize('view', $customer);
 
@@ -105,6 +106,7 @@ class CustomerController extends Controller
                     'email' => $contact->email,
                 ]),
             'canWrite' => Gate::allows('update', $customer),
+            'mails' => $mails->for($customer),
         ]);
     }
 

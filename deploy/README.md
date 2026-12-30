@@ -174,7 +174,13 @@ Administrator stellt das je Firma auf der Postfach-Seite um. Die
 KI-Sortierung braucht den `ANTHROPIC_API_KEY`; ohne ihn wird immer nach
 Stichwörtern sortiert. Eigene Regeln (Absender oder Wort → Kategorie)
 pflegen Administrator und Büro unter Startseite → „Eigene Regeln"; sie
-gelten in beiden Fällen zuerst. Nach „Jetzt abrufen" sortiert der Queue-Worker
+gelten in beiden Fällen zuerst.
+
+E-Mails werden Kunden und Lieferanten automatisch zugeordnet: über die
+E-Mail-Adressen in den Stammdaten (Kunde, Ansprechpersonen, Lieferant),
+über die Firmen-Domain und über den Absendernamen. Was nicht erkannt
+wird, ordnet man auf der Startseite von Hand zu – BauPilot merkt sich
+den Absender für die Zukunft. Nach „Jetzt abrufen" sortiert der Queue-Worker
 im Hintergrund nach – läuft er nicht, holt es der nächste Morgenabruf
 nach.
 

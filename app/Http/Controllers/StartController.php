@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Enums\CompanyRole;
 use App\Enums\MailCategory;
+use App\Models\Customer;
 use App\Models\InboxMessage;
 use App\Models\Mailbox;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Support\Inbox\InboxSync;
+use App\Support\Inbox\PartnerMatch;
 use App\Support\Tenancy\CompanyContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,6 +31,24 @@ class StartController extends Controller
 
     private const SORTING_HINT_MINUTES = 10;
 
+    /**
+     * @return list<array{key: string, kind: string, name: string}>
+     */
+    private function partnerOptions(): array
+    {
+        $options = [];
+
+        foreach (Customer::query()->orderBy('name')->get(['id', 'name']) as $customer) {
+            $options[] = ['key' => PartnerMatch::KIND_CUSTOMER.':'.$customer->id, 'kind' => PartnerMatch::KIND_CUSTOMER, 'name' => $customer->name];
+        }
+
+        foreach (Supplier::query()->where('active', true)->orderBy('name')->get(['id', 'name']) as $supplier) {
+            $options[] = ['key' => PartnerMatch::KIND_SUPPLIER.':'.$supplier->id, 'kind' => PartnerMatch::KIND_SUPPLIER, 'name' => $supplier->name];
+        }
+
+        return $options;
+    }
+
     public function __invoke(Request $request, CompanyContext $context, InboxSync $sync): Response|RedirectResponse
     {
         /** @var User $user */
@@ -45,7 +66,7 @@ class StartController extends Controller
         $doneSince = Date::now()->subDays(self::DONE_VISIBLE_DAYS);
 
         $messages = InboxMessage::query()
-            ->with('customer:id,name')
+            ->with(['customer:id,name', 'supplier:id,name'])
             ->where(function ($query) use ($showDone, $doneSince): void {
                 $query->whereNull('done_at');
 
@@ -94,7 +115,14 @@ class StartController extends Controller
                     'id' => $message->customer->id,
                     'name' => $message->customer->name,
                 ],
+                'supplier' => $message->supplier === null ? null : [
+                    'id' => $message->supplier->id,
+                    'name' => $message->supplier->name,
+                ],
+                'partner_source' => $message->partner_source,
             ]),
+            // Auswahlliste fürs Zuordnen von Hand – erst beim Öffnen des Dialogs geladen.
+            'partners' => Inertia::optional(fn (): array => $this->partnerOptions()),
             'doneCount' => InboxMessage::query()->where('done_at', '>=', $doneSince)->count(),
             'showDone' => $showDone,
         ]);

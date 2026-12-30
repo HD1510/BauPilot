@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 export type SupplierFormValues = {
     name: string;
     short_code: string | null;
+    email: string | null;
     payment_target_days: number;
     default_cost_type_id: number | null;
     skonto_percent: string | null;
@@ -45,6 +46,7 @@ export function SupplierForm({
         useForm({
             name: supplier?.name ?? '',
             short_code: supplier?.short_code ?? '',
+            email: supplier?.email ?? '',
             payment_target_days: supplier?.payment_target_days ?? 30,
             default_cost_type_id: supplier?.default_cost_type_id
                 ? String(supplier.default_cost_type_id)
@@ -100,6 +102,21 @@ export function SupplierForm({
                         />
                         <InputError message={errors.short_code} />
                     </div>
+                </div>
+
+                <div className="grid gap-2">
+                    <Label htmlFor="email">E-Mail</Label>
+                    <Input
+                        id="email"
+                        type="email"
+                        value={data.email}
+                        onChange={(e) => setData('email', e.target.value)}
+                    />
+                    <p className="text-sm text-muted-foreground">
+                        Daran erkennt die Startseite E-Mails dieses Lieferanten
+                        – auch von anderen Adressen derselben Firma.
+                    </p>
+                    <InputError message={errors.email} />
                 </div>
 
                 {method === 'post' && (

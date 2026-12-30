@@ -10,6 +10,7 @@ use App\Models\IncomingInvoice;
 use App\Models\Material;
 use App\Models\Supplier;
 use App\Support\Duplicates\DuplicateFinder;
+use App\Support\Inbox\PartnerMails;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -79,7 +80,7 @@ class SupplierController extends Controller
             ->with('success', "Lieferant „{$supplier->name}“ wurde angelegt.");
     }
 
-    public function edit(Supplier $supplier): Response
+    public function edit(Supplier $supplier, PartnerMails $mails): Response
     {
         Gate::authorize('view', $supplier);
 
@@ -88,6 +89,7 @@ class SupplierController extends Controller
                 'id' => $supplier->id,
                 'name' => $supplier->name,
                 'short_code' => $supplier->short_code,
+                'email' => $supplier->email,
                 'payment_target_days' => $supplier->payment_target_days,
                 'default_cost_type_id' => $supplier->default_cost_type_id,
                 'skonto_percent' => $supplier->skonto_percent,
@@ -98,6 +100,7 @@ class SupplierController extends Controller
             ],
             'costTypes' => $this->costTypeOptions(),
             'canWrite' => Gate::allows('update', $supplier),
+            'mails' => $mails->for($supplier),
         ]);
     }
 

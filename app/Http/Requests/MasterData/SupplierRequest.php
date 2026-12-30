@@ -27,6 +27,7 @@ class SupplierRequest extends MasterDataRequest
                     ->where('company_id', $this->activeCompanyId())
                     ->ignore($supplierId),
             ],
+            'email' => ['nullable', 'email', 'max:255'],
             'payment_target_days' => ['required', 'integer', 'between:0,365'],
             'default_cost_type_id' => [
                 'nullable',
@@ -44,6 +45,7 @@ class SupplierRequest extends MasterDataRequest
         return [
             'name' => 'Name',
             'short_code' => 'Kurzzeichen',
+            'email' => 'E-Mail',
             'payment_target_days' => 'Zahlungsziel (Tage)',
             'default_cost_type_id' => 'Standard-Kostenart',
             'skonto_percent' => 'Skonto (%)',

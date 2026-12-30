@@ -35,10 +35,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $done_at
  * @property int|null $done_by
  * @property int|null $customer_id
+ * @property int|null $supplier_id
+ * @property string|null $partner_source
  * @property int|null $mail_rule_id
  * @property CarbonImmutable|null $created_at
  */
-#[Fillable(['message_key', 'from_name', 'from_email', 'subject', 'preview', 'body', 'summary', 'category', 'sorted_by', 'needs_action', 'has_attachments', 'web_link', 'received_at', 'done_at', 'done_by', 'customer_id', 'mail_rule_id'])]
+#[Fillable(['message_key', 'from_name', 'from_email', 'subject', 'preview', 'body', 'summary', 'category', 'sorted_by', 'needs_action', 'has_attachments', 'web_link', 'received_at', 'done_at', 'done_by', 'customer_id', 'supplier_id', 'partner_source', 'mail_rule_id'])]
 #[Hidden(['body'])]
 class InboxMessage extends Model
 {
@@ -66,6 +68,12 @@ class InboxMessage extends Model
     public function mailRule(): BelongsTo
     {
         return $this->belongsTo(MailRule::class);
+    }
+
+    /** @return BelongsTo<Supplier, $this> */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
     }
 
     /** @return BelongsTo<Customer, $this> */
