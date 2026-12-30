@@ -172,7 +172,9 @@ oben). Von Hand: `php artisan baupilot:fetch-mail`.
 Sortiert wird wahlweise mit KI oder nur nach Stichwörtern – der
 Administrator stellt das je Firma auf der Postfach-Seite um. Die
 KI-Sortierung braucht den `ANTHROPIC_API_KEY`; ohne ihn wird immer nach
-Stichwörtern sortiert. Nach „Jetzt abrufen" sortiert der Queue-Worker
+Stichwörtern sortiert. Eigene Regeln (Absender oder Wort → Kategorie)
+pflegen Administrator und Büro unter Startseite → „Eigene Regeln"; sie
+gelten in beiden Fällen zuerst. Nach „Jetzt abrufen" sortiert der Queue-Worker
 im Hintergrund nach – läuft er nicht, holt es der nächste Morgenabruf
 nach.
 

@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\CustomerContact;
 use App\Models\InboxMessage;
 use App\Models\Mailbox;
+use App\Models\MailRule;
 use Carbon\CarbonImmutable;
 use Throwable;
 
@@ -121,7 +122,9 @@ class InboxSync
                 }
 
                 $message->update([
-                    'category' => $result->category,
+                    // Eine eigene Regel der Firma bestimmt die Kategorie
+                    // verbindlich – die KI liefert dann nur die Kurzfassung.
+                    'category' => $message->mail_rule_id !== null ? $message->category : $result->category,
                     'summary' => $result->summary,
                     'needs_action' => $result->needsAction,
                     'sorted_by' => InboxMessage::SORTED_BY_AI,
@@ -147,6 +150,54 @@ class InboxSync
             ->where('sorted_by', InboxMessage::SORTED_BY_RULES)
             ->whereNotNull('body')
             ->count();
+    }
+
+    /**
+     * Wendet die eigenen Regeln auf die offenen E-Mails an – nach dem
+     * Anlegen einer Regel, damit sie sofort sichtbar wirkt. Erledigte und
+     * von Hand korrigierte E-Mails bleiben, wie sie sind.
+     *
+     * @return int Anzahl neu eingeordneter E-Mails
+     */
+    public function applyRules(): int
+    {
+        $rules = MailRule::prioritized();
+
+        if ($rules === []) {
+            return 0;
+        }
+
+        $open = InboxMessage::query()
+            ->whereNull('done_at')
+            ->where('sorted_by', '!=', InboxMessage::SORTED_BY_USER)
+            ->get();
+
+        $changed = 0;
+
+        foreach ($open as $message) {
+            $rule = $this->rules->matchingRule($rules, (string) $message->subject, (string) $message->preview, $message->from_email, $message->from_name);
+
+            if ($rule === null || ($message->mail_rule_id === $rule->id && $message->category === $rule->category)) {
+                continue;
+            }
+
+            $moved = $message->category !== $rule->category;
+
+            $message->update([
+                'category' => $rule->category,
+                'mail_rule_id' => $rule->id,
+                // Die Einschätzung der KI bleibt; ohne KI gilt die Pauschale.
+                'needs_action' => $message->sorted_by === InboxMessage::SORTED_BY_AI
+                    ? $message->needs_action
+                    : $this->rules->needsAction($rule->category),
+            ]);
+
+            if ($moved) {
+                $changed++;
+            }
+        }
+
+        return $changed;
     }
 
     /**
@@ -186,6 +237,7 @@ class InboxSync
             ->flip();
 
         $customers = $this->customersByEmail();
+        $rules = MailRule::prioritized();
         $created = 0;
 
         foreach ($mails as $mail) {
@@ -194,7 +246,7 @@ class InboxSync
             }
 
             $customerId = $mail->fromEmail === null ? null : ($customers[$mail->fromEmail] ?? null);
-            $sorted = $this->rules->categorize($mail->subject, $mail->preview, $mail->fromEmail, $customerId !== null);
+            $sorted = $this->rules->categorize($mail->subject, $mail->preview, $mail->fromEmail, $customerId !== null, $rules, $mail->fromName);
 
             // firstOrCreate: läuft der Morgenabruf gleichzeitig mit einem
             // Klick auf „Jetzt abrufen", entsteht trotzdem kein Doppelter.
@@ -211,6 +263,7 @@ class InboxSync
                 'web_link' => $mail->webLink,
                 'received_at' => $mail->receivedAt,
                 'customer_id' => $customerId,
+                'mail_rule_id' => $sorted->ruleId,
             ]);
 
             if ($message->wasRecentlyCreated) {

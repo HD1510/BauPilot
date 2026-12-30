@@ -5,6 +5,7 @@ use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\Inbox\InboxController;
 use App\Http\Controllers\Inbox\MailboxController;
+use App\Http\Controllers\Inbox\MailRuleController;
 use App\Http\Controllers\NotificationSettingController;
 use App\Http\Controllers\StartController;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('inbox/sync', [InboxController::class, 'sync'])->middleware('throttle:10,1')->name('inbox.sync');
     Route::post('inbox/done', [InboxController::class, 'doneAll'])->name('inbox.done-all');
     Route::patch('inbox/{message}', [InboxController::class, 'update'])->name('inbox.update');
+
+    // Eigene Sortier-Regeln (Absender/Stichwort → Kategorie)
+    Route::get('inbox/rules', [MailRuleController::class, 'index'])->name('inbox.rules.index');
+    Route::post('inbox/rules', [MailRuleController::class, 'store'])->name('inbox.rules.store');
+    Route::delete('inbox/rules/{rule}', [MailRuleController::class, 'destroy'])->name('inbox.rules.destroy');
 
     // Firmenpostfach (Microsoft 365) verbinden – nur admin
     Route::get('mailbox', [MailboxController::class, 'show'])->name('mailbox.show');

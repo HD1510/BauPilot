@@ -182,6 +182,12 @@ export default function MailboxShow({
                                 note={null}
                             />
                         </div>
+                        <Link
+                            href="/inbox/rules"
+                            className="w-fit text-sm underline underline-offset-2"
+                        >
+                            Eigene Stichwörter und Absender festlegen
+                        </Link>
                     </section>
                 )}
 

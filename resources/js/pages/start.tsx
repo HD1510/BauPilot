@@ -12,6 +12,7 @@ import {
     Undo2,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -404,6 +405,12 @@ export default function Start({
                                     Abruf jeden Morgen um 5:30 Uhr. Die E-Mails
                                     selbst bleiben in Outlook.
                                 </span>
+                                <Link
+                                    href="/inbox/rules"
+                                    className="underline underline-offset-2"
+                                >
+                                    Eigene Regeln
+                                </Link>
                                 {(doneCount > 0 || showDone) && (
                                     <Link
                                         href={
@@ -510,6 +517,36 @@ function MessageRow({
             only: ['messages', 'doneCount'],
         });
 
+    // Nach dem Verschieben von Hand: gleich anbieten, den Absender
+    // künftig immer so einzuordnen.
+    const changeCategory = (category: string) => {
+        update({ category });
+
+        const sender = message.from_email;
+
+        if (!sender) {
+            return;
+        }
+
+        const label =
+            categories.find((entry) => entry.value === category)?.label ??
+            category;
+
+        toast(`Verschoben nach „${label}“`, {
+            description: `Künftig alles von ${sender} so einordnen?`,
+            duration: 12000,
+            action: {
+                label: 'Regel anlegen',
+                onClick: () =>
+                    router.post(
+                        '/inbox/rules',
+                        { kind: 'sender', pattern: sender, category },
+                        { preserveScroll: true },
+                    ),
+            },
+        });
+    };
+
     return (
         <li
             className={`flex min-w-0 flex-col gap-1.5 border-l-4 p-3 first:rounded-tl-xl last:rounded-bl-xl ${
@@ -586,9 +623,7 @@ function MessageRow({
                     <select
                         aria-label="Kategorie ändern"
                         value={message.category}
-                        onChange={(event) =>
-                            update({ category: event.target.value })
-                        }
+                        onChange={(event) => changeCategory(event.target.value)}
                         className="h-8 max-w-[11rem] rounded-md border border-input/50 bg-transparent px-1.5 text-xs text-muted-foreground outline-none hover:border-input focus:border-ring"
                     >
                         {categories.map((category) => (

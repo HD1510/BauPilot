@@ -3,6 +3,7 @@
 namespace App\Support\Inbox;
 
 use App\Enums\MailCategory;
+use App\Models\MailRule;
 
 /**
  * Einfache Sortierung nach Stichwörtern – die Grundstufe, die immer
@@ -12,11 +13,12 @@ use App\Enums\MailCategory;
 class RuleCategorizer
 {
     /**
-     * Reihenfolge = Rang: die erste Kategorie mit einem Treffer gewinnt.
+     * Eingebaute Stichwörter. Reihenfolge = Rang: die erste Kategorie mit
+     * einem Treffer gewinnt. Eigene Regeln der Firma gehen immer vor.
      *
      * @var array<string, list<string>>
      */
-    private const KEYWORDS = [
+    public const KEYWORDS = [
         'payment' => ['mahnung', 'zahlungserinnerung', 'zahlungsavis', 'überfällig', 'ueberfaellig', 'offener betrag', 'offene posten'],
         'application' => ['bewerbung', 'lebenslauf', 'krankmeldung', 'krankenstand', 'arbeitsunfähig'],
         'authority' => ['finanzamt', 'finanzonline', 'gesundheitskasse', 'ögk', 'buak', 'sozialversicherung', 'bezirkshauptmannschaft', 'magistrat', 'gemeindeamt', 'bescheid', 'polizze', 'versicherung', 'wirtschaftskammer', 'wko', 'steuerberat'],
@@ -31,11 +33,40 @@ class RuleCategorizer
 
     private const NEEDS_ACTION = [MailCategory::Inquiry, MailCategory::Customer, MailCategory::Payment];
 
-    public function categorize(string $subject, string $text, ?string $fromEmail, bool $knownCustomer): CategorizedMail
+    /**
+     * @param  list<MailRule>  $rules  eigene Regeln der Firma, in Rangfolge
+     */
+    public function categorize(string $subject, string $text, ?string $fromEmail, bool $knownCustomer, array $rules = [], ?string $fromName = null): CategorizedMail
     {
-        $category = $this->category(mb_strtolower($subject), mb_strtolower($text), (string) $fromEmail, $knownCustomer);
+        $rule = $this->matchingRule($rules, $subject, $text, $fromEmail, $fromName);
+        $category = $rule !== null
+            ? $rule->category
+            : $this->category(mb_strtolower($subject), mb_strtolower($text), (string) $fromEmail, $knownCustomer);
 
-        return new CategorizedMail($category, null, in_array($category, self::NEEDS_ACTION, true));
+        return new CategorizedMail($category, null, $this->needsAction($category), $rule?->id);
+    }
+
+    /**
+     * Ohne KI gilt pauschal: Anfragen, Kundennachrichten und Mahnungen
+     * brauchen jemanden, der etwas tut.
+     */
+    public function needsAction(MailCategory $category): bool
+    {
+        return in_array($category, self::NEEDS_ACTION, true);
+    }
+
+    /**
+     * @param  list<MailRule>  $rules
+     */
+    public function matchingRule(array $rules, string $subject, string $text, ?string $fromEmail, ?string $fromName = null): ?MailRule
+    {
+        foreach ($rules as $rule) {
+            if ($rule->matches($subject, $text, $fromEmail, $fromName)) {
+                return $rule;
+            }
+        }
+
+        return null;
     }
 
     private function category(string $subject, string $text, string $fromEmail, bool $knownCustomer): MailCategory

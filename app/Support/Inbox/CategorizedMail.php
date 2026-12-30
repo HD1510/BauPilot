@@ -10,5 +10,7 @@ final readonly class CategorizedMail
         public MailCategory $category,
         public ?string $summary,
         public bool $needsAction,
+        // Eigene Regel der Firma, die die Kategorie bestimmt hat.
+        public ?int $ruleId = null,
     ) {}
 }
