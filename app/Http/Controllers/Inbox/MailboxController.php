@@ -37,7 +37,9 @@ class MailboxController extends Controller
         return Inertia::render('mailbox/show', [
             'configured' => $oauth->configured(),
             'redirectUri' => $oauth->redirectUri(),
-            'aiEnabled' => $ai->enabled(),
+            // aiAvailable: am Server eingerichtet; aiSorting: von der Firma gewählt.
+            'aiAvailable' => $ai->enabled(),
+            'aiSorting' => $mailbox === null ? true : $mailbox->ai_sorting,
             'mailbox' => $mailbox === null ? null : [
                 'address' => $mailbox->address,
                 'shared_address' => $mailbox->shared_address,
@@ -53,6 +55,7 @@ class MailboxController extends Controller
 
         $validated = $request->validate([
             'shared_address' => ['nullable', 'email', 'max:255'],
+            'ai_sorting' => ['sometimes', 'boolean'],
         ], [
             'shared_address.email' => 'Bitte eine gültige E-Mail-Adresse für das geteilte Postfach eingeben.',
             'shared_address.max' => 'Die Adresse des geteilten Postfachs ist zu lang.',
@@ -71,6 +74,7 @@ class MailboxController extends Controller
             'state' => $state,
             'verifier' => $verifier,
             'shared_address' => $shared,
+            'ai_sorting' => (bool) ($validated['ai_sorting'] ?? true),
             'company_id' => $context->requireId(),
         ]);
 
@@ -86,7 +90,7 @@ class MailboxController extends Controller
     ): RedirectResponse {
         Gate::authorize('manage', Mailbox::class);
 
-        /** @var array{state?: string, verifier?: string, shared_address?: string|null, company_id?: int}|null $pending */
+        /** @var array{state?: string, verifier?: string, shared_address?: string|null, ai_sorting?: bool, company_id?: int}|null $pending */
         $pending = $request->session()->pull(self::SESSION_KEY);
         $state = (string) $request->query('state');
 
@@ -132,6 +136,9 @@ class MailboxController extends Controller
             'connected_by' => $request->user()?->id,
         ])->save();
 
+        // Die gewählte Sortierung gilt schon für den ersten Abruf gleich unten.
+        $sync->setAiSorting($mailbox, (bool) ($pending['ai_sorting'] ?? $mailbox->ai_sorting));
+
         // Gleich der erste Abruf, damit die Startseite nicht leer bleibt.
         try {
             $new = $sync->fetch($mailbox);
@@ -145,6 +152,28 @@ class MailboxController extends Controller
         }
 
         return redirect()->route('start')->with('success', "Postfach {$mailbox->readAddress()} verbunden – {$new} E-Mails der letzten Tage abgerufen.");
+    }
+
+    public function update(Request $request, InboxSync $sync): RedirectResponse
+    {
+        Gate::authorize('manage', Mailbox::class);
+
+        $validated = $request->validate([
+            'ai_sorting' => ['required', 'boolean'],
+        ], [], ['ai_sorting' => 'Sortierung']);
+
+        $mailbox = Mailbox::query()->first();
+
+        if ($mailbox === null) {
+            return back()->with('error', 'Es ist noch kein Postfach verbunden.');
+        }
+
+        $enabled = (bool) $validated['ai_sorting'];
+        $sync->setAiSorting($mailbox, $enabled);
+
+        return back()->with('success', $enabled
+            ? 'Neue E-Mails werden ab jetzt von der KI sortiert und zusammengefasst.'
+            : 'Neue E-Mails werden ab jetzt nur nach Stichwörtern sortiert – ohne KI.');
     }
 
     public function destroy(): RedirectResponse

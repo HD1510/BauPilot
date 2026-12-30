@@ -30,6 +30,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('mailbox', [MailboxController::class, 'show'])->name('mailbox.show');
     Route::post('mailbox/connect', [MailboxController::class, 'connect'])->name('mailbox.connect');
     Route::get('mailbox/callback', [MailboxController::class, 'callback'])->name('mailbox.callback');
+    Route::patch('mailbox', [MailboxController::class, 'update'])->name('mailbox.update');
     Route::delete('mailbox', [MailboxController::class, 'destroy'])->name('mailbox.destroy');
 });
 

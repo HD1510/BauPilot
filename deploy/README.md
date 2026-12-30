@@ -169,7 +169,9 @@ bei Microsoft mit dem Firmenkonto anmelden und zustimmen. Der erste
 Abruf läuft sofort; danach jeden Morgen um 05:30 (Scheduler, siehe
 oben). Von Hand: `php artisan baupilot:fetch-mail`.
 
-Die KI-Sortierung braucht den `ANTHROPIC_API_KEY`; ohne ihn wird nach
+Sortiert wird wahlweise mit KI oder nur nach Stichwörtern – der
+Administrator stellt das je Firma auf der Postfach-Seite um. Die
+KI-Sortierung braucht den `ANTHROPIC_API_KEY`; ohne ihn wird immer nach
 Stichwörtern sortiert. Nach „Jetzt abrufen" sortiert der Queue-Worker
 im Hintergrund nach – läuft er nicht, holt es der nächste Morgenabruf
 nach.

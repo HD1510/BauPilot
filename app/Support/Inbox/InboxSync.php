@@ -61,7 +61,7 @@ class InboxSync
             throw $e;
         }
 
-        $created = $this->store($mails);
+        $created = $this->store($mails, $this->usesAi($mailbox));
 
         $mailbox->update(['last_synced_at' => $startedAt, 'last_error' => null]);
         $this->prune($startedAt);
@@ -76,7 +76,7 @@ class InboxSync
      */
     public function categorizePending(int $limit = self::MAX_PER_RUN): int
     {
-        if (! $this->ai->enabled()) {
+        if (! $this->usesAi(Mailbox::query()->first())) {
             return 0;
         }
 
@@ -139,7 +139,7 @@ class InboxSync
      */
     public function pendingCount(): int
     {
-        if (! $this->ai->enabled()) {
+        if (! $this->usesAi(Mailbox::query()->first())) {
             return 0;
         }
 
@@ -150,9 +150,31 @@ class InboxSync
     }
 
     /**
+     * Sortiert die KI mit? Nur wenn sie am Server eingerichtet ist und
+     * die Firma sie am Postfach nicht abgeschaltet hat.
+     */
+    public function usesAi(?Mailbox $mailbox): bool
+    {
+        return $mailbox !== null && $mailbox->ai_sorting && $this->ai->enabled();
+    }
+
+    /**
+     * Schaltet die Sortierung des Postfachs um. Ohne KI wird kein
+     * Nachrichtentext mehr vorgehalten – auch kein bereits wartender.
+     */
+    public function setAiSorting(Mailbox $mailbox, bool $enabled): void
+    {
+        $mailbox->update(['ai_sorting' => $enabled]);
+
+        if (! $enabled) {
+            InboxMessage::query()->whereNotNull('body')->update(['body' => null]);
+        }
+    }
+
+    /**
      * @param  list<IncomingMail>  $mails
      */
-    private function store(array $mails): int
+    private function store(array $mails, bool $keepBody): int
     {
         if ($mails === []) {
             return 0;
@@ -164,7 +186,6 @@ class InboxSync
             ->flip();
 
         $customers = $this->customersByEmail();
-        $keepBody = $this->ai->enabled();
         $created = 0;
 
         foreach ($mails as $mail) {

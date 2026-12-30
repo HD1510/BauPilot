@@ -3,6 +3,7 @@
 use App\Enums\CompanyRole;
 use App\Models\InboxMessage;
 use App\Models\Mailbox;
+use App\Support\Inbox\MailCategorizer;
 use App\Support\Inbox\MicrosoftOAuth;
 use App\Support\Tenancy\CompanyContext;
 use Illuminate\Http\Client\Request;
@@ -30,6 +31,7 @@ test('nur der administrator verwaltet das postfach', function (CompanyRole $role
     $this->get('/mailbox')->assertForbidden();
     $this->post('/mailbox/connect')->assertForbidden();
     $this->get('/mailbox/callback?code=x&state=y')->assertForbidden();
+    $this->patch('/mailbox', ['ai_sorting' => false])->assertForbidden();
     $this->delete('/mailbox')->assertForbidden();
 })->with([CompanyRole::Office, CompanyRole::Site]);
 
@@ -42,7 +44,8 @@ test('postfachseite zeigt stand und umleitungsadresse', function () {
             ->component('mailbox/show')
             ->where('configured', true)
             ->where('mailbox', null)
-            ->where('aiEnabled', false)
+            ->where('aiAvailable', false)
+            ->where('aiSorting', true)
             ->where('redirectUri', route('mailbox.callback')));
 });
 
@@ -180,6 +183,58 @@ test('abgelehnter einmalcode wird als fehler gemeldet', function () {
     app(CompanyContext::class)->set($company);
 
     expect(Mailbox::query()->count())->toBe(0);
+});
+
+test('sortierung umstellen: ohne ki wird kein nachrichtentext mehr vorgehalten', function () {
+    [, $company] = actingMember(CompanyRole::Admin);
+    $mailbox = Mailbox::factory()->create(['company_id' => $company->id]);
+    $waiting = InboxMessage::factory()->create([
+        'company_id' => $company->id,
+        'sorted_by' => InboxMessage::SORTED_BY_RULES,
+        'body' => 'wartet auf die KI',
+    ]);
+
+    $this->patch('/mailbox', ['ai_sorting' => false])->assertSessionHas('success');
+    $this->get('/mailbox')->assertInertia(fn ($page) => $page->where('aiSorting', false));
+
+    app(CompanyContext::class)->set($company);
+    expect($mailbox->refresh()->ai_sorting)->toBeFalse()
+        ->and($waiting->refresh()->body)->toBeNull();
+    app(CompanyContext::class)->clear();
+
+    $this->patch('/mailbox', ['ai_sorting' => true])->assertSessionHas('success');
+    $this->patch('/mailbox', ['ai_sorting' => 'vielleicht'])->assertSessionHasErrors('ai_sorting');
+
+    app(CompanyContext::class)->set($company);
+    expect($mailbox->refresh()->ai_sorting)->toBeTrue();
+});
+
+test('sortierung umstellen ohne postfach gibt einen hinweis', function () {
+    actingMember(CompanyRole::Admin);
+
+    $this->patch('/mailbox', ['ai_sorting' => false])->assertSessionHas('error', 'Es ist noch kein Postfach verbunden.');
+});
+
+test('beim verbinden gewählte stichwort-sortierung gilt schon für den ersten abruf', function () {
+    [, $company] = actingMember(CompanyRole::Admin);
+    config(['services.anthropic.key' => 'schluessel-vorhanden']);
+    test()->mock(MailCategorizer::class, function ($mock) {
+        $mock->shouldReceive('enabled')->andReturn(true);
+        $mock->shouldNotReceive('categorize');
+    });
+    fakeMicrosoft([graphMail()]);
+
+    $this->post('/mailbox/connect', ['ai_sorting' => false])->assertRedirect();
+    $pending = session('mailbox_oauth');
+
+    expect($pending['ai_sorting'])->toBeFalse();
+
+    $this->get('/mailbox/callback?code=einmalcode&state='.$pending['state'])->assertRedirect(route('start'));
+
+    app(CompanyContext::class)->set($company);
+
+    expect(Mailbox::query()->sole()->ai_sorting)->toBeFalse()
+        ->and(InboxMessage::query()->sole()->body)->toBeNull();
 });
 
 test('trennen entfernt zugang und abgerufene e-mails', function () {

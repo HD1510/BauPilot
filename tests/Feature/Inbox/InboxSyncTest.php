@@ -14,6 +14,7 @@ use App\Support\Inbox\RuleCategorizer;
 use App\Support\Tenancy\CompanyContext;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 require_once __DIR__.'/Helpers.php';
 
@@ -160,6 +161,41 @@ test('fällt die ki aus, bleibt die stichwort-sortierung stehen', function () {
     expect($message->category)->toBe(MailCategory::Inquiry)
         ->and($message->sorted_by)->toBe(InboxMessage::SORTED_BY_RULES)
         ->and($message->body)->not->toBeNull();
+});
+
+test('auf stichwörter gestellt: die ki wird nie gefragt und kein text vorgehalten', function () {
+    [, $company] = actingMember();
+    Mailbox::factory()->create(['company_id' => $company->id, 'ai_sorting' => false]);
+    fakeMicrosoft([graphMail(), graphMail(['subject' => '2. Mahnung zur Rechnung 77', 'bodyPreview' => 'Bitte um Zahlung.'])]);
+    Queue::fake();
+
+    // Der KI-Schlüssel ist am Server vorhanden – die Firma will ihn nicht.
+    test()->mock(MailCategorizer::class, function ($mock) {
+        $mock->shouldReceive('enabled')->andReturn(true);
+        $mock->shouldNotReceive('categorize');
+    });
+
+    $this->post('/inbox/sync')->assertSessionHas('success', '2 neue E-Mails abgerufen.');
+    Queue::assertNothingPushed();
+
+    // Auch der Morgenabruf fragt die KI nicht.
+    app(CompanyContext::class)->clear();
+    $this->artisan('baupilot:fetch-mail')->assertSuccessful();
+
+    $this->get('/start')->assertInertia(fn ($page) => $page
+        ->has('messages', 2)
+        ->where('messages.0.sorting', false)
+        ->where('messages.0.summary', null)
+        ->where('messages.1.sorting', false));
+
+    app(CompanyContext::class)->set($company);
+    $stored = InboxMessage::query()->get()->keyBy('subject');
+
+    expect($stored['Anfrage Badsanierung']->category)->toBe(MailCategory::Inquiry)
+        ->and($stored['2. Mahnung zur Rechnung 77']->category)->toBe(MailCategory::Payment)
+        ->and($stored['2. Mahnung zur Rechnung 77']->needs_action)->toBeTrue()
+        ->and($stored->every(fn (InboxMessage $message): bool => $message->body === null
+            && $message->sorted_by === InboxMessage::SORTED_BY_RULES))->toBeTrue();
 });
 
 test('ein abgelaufenes zugangstoken wird erneuert und das neue refresh-token gespeichert', function () {

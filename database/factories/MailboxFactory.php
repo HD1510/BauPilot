@@ -17,6 +17,7 @@ class MailboxFactory extends Factory
             'company_id' => Company::factory(),
             'provider' => 'microsoft',
             'address' => 'office@example.at',
+            'ai_sorting' => true,
             'access_token' => 'access-token',
             'refresh_token' => 'refresh-token',
             'token_expires_at' => now()->addHour(),

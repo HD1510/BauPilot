@@ -11,7 +11,8 @@ import { confirmDelete } from '@/lib/confirm-delete';
 type Props = {
     configured: boolean;
     redirectUri: string;
-    aiEnabled: boolean;
+    aiAvailable: boolean;
+    aiSorting: boolean;
     mailbox: {
         address: string;
         shared_address: string | null;
@@ -41,19 +42,24 @@ function dateTime(value: string | null): string {
 export default function MailboxShow({
     configured,
     redirectUri,
-    aiEnabled,
+    aiAvailable,
+    aiSorting,
     mailbox,
 }: Props) {
     const [sharedAddress, setSharedAddress] = useState(
         mailbox?.shared_address ?? '',
     );
+    const [useAi, setUseAi] = useState(aiSorting);
     const [connecting, setConnecting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const connect = () =>
         router.post(
             '/mailbox/connect',
-            { shared_address: sharedAddress.trim() || null },
+            {
+                shared_address: sharedAddress.trim() || null,
+                ai_sorting: useAi,
+            },
             {
                 onStart: () => {
                     setConnecting(true);
@@ -66,6 +72,20 @@ export default function MailboxShow({
                 onFinish: () => setConnecting(false),
             },
         );
+
+    // Mit verbundenem Postfach wird die Wahl sofort gespeichert; davor
+    // gilt sie für das Verbinden.
+    const chooseSorting = (value: boolean) => {
+        setUseAi(value);
+
+        if (mailbox && value !== useAi) {
+            router.patch(
+                '/mailbox',
+                { ai_sorting: value },
+                { preserveScroll: true, onError: () => setUseAi(!value) },
+            );
+        }
+    };
 
     return (
         <>
@@ -123,6 +143,44 @@ export default function MailboxShow({
                             >
                                 Postfach trennen
                             </Button>
+                        </div>
+                    </section>
+                )}
+
+                {(configured || mailbox) && (
+                    <section className="flex flex-col gap-3">
+                        <Heading
+                            variant="small"
+                            title="Sortierung der E-Mails"
+                            description={
+                                mailbox
+                                    ? 'Wie neue E-Mails eingeordnet werden. Eine Änderung gilt ab dem nächsten Abruf.'
+                                    : 'Wie neue E-Mails eingeordnet werden. Das lässt sich später jederzeit umstellen.'
+                            }
+                        />
+                        <div
+                            role="radiogroup"
+                            aria-label="Sortierung der E-Mails"
+                            className="grid gap-2"
+                        >
+                            <SortingOption
+                                checked={useAi}
+                                onSelect={() => chooseSorting(true)}
+                                title="Mit KI"
+                                text="Liest den Anfang jeder neuen E-Mail, ordnet sie ein, fasst sie in einem Satz zusammen und markiert, was zu tun ist. Dafür geht der Textanfang an den KI-Dienst (Anthropic)."
+                                note={
+                                    useAi && !aiAvailable
+                                        ? 'Die KI ist am Server derzeit nicht eingerichtet (ANTHROPIC_API_KEY fehlt) – bis dahin wird nach Stichwörtern sortiert.'
+                                        : null
+                                }
+                            />
+                            <SortingOption
+                                checked={!useAi}
+                                onSelect={() => chooseSorting(false)}
+                                title="Nur nach Stichwörtern"
+                                text="Ordnet nach Wörtern in Betreff und Text ein (zum Beispiel „Rechnung“, „Mahnung“, „Anfrage“, „Termin“) und erkennt Absender aus den Kundenstammdaten. Statt einer Kurzfassung steht der Anfang der E-Mail da. Kein Inhalt verlässt den Server."
+                                note={null}
+                            />
                         </div>
                     </section>
                 )}
@@ -197,13 +255,14 @@ export default function MailboxShow({
                         </li>
                         <li>
                             Gespeichert werden Absender, Betreff, Kategorie und
-                            eine Kurzfassung – für 30 Tage. Die E-Mails selbst
-                            und ihre Anhänge bleiben in Outlook.
+                            eine Kurzfassung bzw. der Anfang der E-Mail – für 30
+                            Tage. Die E-Mails selbst und ihre Anhänge bleiben in
+                            Outlook.
                         </li>
                         <li>
-                            {aiEnabled
+                            {useAi && aiAvailable
                                 ? 'Zum Sortieren und Zusammenfassen wird der Anfang jeder neuen E-Mail an den KI-Dienst (Anthropic) übermittelt – derselbe Dienst, der auch die Belege ausliest.'
-                                : 'Die KI-Sortierung ist nicht aktiv (kein ANTHROPIC_API_KEY am Server). Sortiert wird nach Stichwörtern, ohne Kurzfassung.'}
+                                : 'Sortiert wird nach Stichwörtern, ohne KI: Kein E-Mail-Inhalt verlässt den Server.'}
                         </li>
                         <li>
                             Sehen können die E-Mails nur Administrator und Büro,
@@ -213,6 +272,47 @@ export default function MailboxShow({
                 </section>
             </div>
         </>
+    );
+}
+
+function SortingOption({
+    checked,
+    onSelect,
+    title,
+    text,
+    note,
+}: {
+    checked: boolean;
+    onSelect: () => void;
+    title: string;
+    text: string;
+    note: string | null;
+}) {
+    return (
+        <label
+            className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition-colors ${
+                checked
+                    ? 'border-primary bg-accent/50'
+                    : 'border-sidebar-border/70 hover:bg-accent/30 dark:border-sidebar-border'
+            }`}
+        >
+            <input
+                type="radio"
+                name="sorting"
+                className="mt-1 size-4 shrink-0 accent-primary"
+                checked={checked}
+                onChange={onSelect}
+            />
+            <span className="min-w-0">
+                <span className="block font-medium">{title}</span>
+                <span className="block text-muted-foreground">{text}</span>
+                {note && (
+                    <span className="mt-1 block text-amber-700 dark:text-amber-400">
+                        {note}
+                    </span>
+                )}
+            </span>
+        </label>
     );
 }
 
