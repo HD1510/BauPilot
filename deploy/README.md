@@ -147,7 +147,9 @@ Microsoft-365-Kontos; es kostet nichts.
    Delegierte Berechtigungen**: `Mail.Read`, `offline_access`,
    `User.Read` (und `Mail.Read.Shared`, falls die Firmenadresse ein
    geteiltes Postfach ist). BauPilot liest nur – Senden, Verschieben und
-   Löschen sind nicht freigegeben.
+   Löschen sind nicht freigegeben. Zeigt die Seite den Knopf
+   **„Administratorzustimmung für … erteilen"**, diesen anklicken – sonst
+   scheitert die Anmeldung später mit „Genehmigung erforderlich".
 
 ### 2. Werte am Server hinterlegen
 
