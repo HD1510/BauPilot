@@ -88,6 +88,7 @@ class InboxSync
             ->get();
 
         $sorted = 0;
+        $projects = ProjectDirectory::load()->forAi();
 
         foreach ($pending->chunk(MailCategorizer::CHUNK) as $chunk) {
             $input = [];
@@ -107,7 +108,7 @@ class InboxSync
             }
 
             try {
-                $results = $this->ai->categorize($input);
+                $results = $this->ai->categorize($input, $projects);
             } catch (Throwable $e) {
                 // Die Stichwort-Sortierung bleibt stehen; der nächste Lauf
                 // versucht es erneut.
@@ -131,10 +132,13 @@ class InboxSync
                     'needs_action' => $result->needsAction,
                     'sorted_by' => InboxMessage::SORTED_BY_AI,
                     'body' => null,
+                    ...$this->projectFromAi($message, $result),
                 ]);
                 $sorted++;
             }
         }
+
+        $this->inheritProjects();
 
         return $sorted;
     }
@@ -239,6 +243,7 @@ class InboxSync
             ->flip();
 
         $partners = PartnerDirectory::load();
+        $projects = ProjectDirectory::load();
         $rules = MailRule::prioritized();
         $created = 0;
 
@@ -258,6 +263,11 @@ class InboxSync
                 $partner?->is(PartnerMatch::KIND_SUPPLIER) === true,
             );
 
+            // Projekt: Adresse oder Titel im Text ist sicher, das Projekt
+            // des Kunden eine Vermutung.
+            $project = $projects->inText($mail->subject, $mail->body)
+                ?? $projects->forCustomer($partner?->customerId(), $mail->subject, $mail->body, $sorted->category);
+
             // firstOrCreate: läuft der Morgenabruf gleichzeitig mit einem
             // Klick auf „Jetzt abrufen", entsteht trotzdem kein Doppelter.
             $message = InboxMessage::query()->firstOrCreate(['message_key' => $mail->key], [
@@ -275,6 +285,9 @@ class InboxSync
                 'customer_id' => $partner?->customerId(),
                 'supplier_id' => $partner?->supplierId(),
                 'partner_source' => $partner?->source,
+                'project_id' => $project?->id,
+                'project_source' => $project?->source,
+                'conversation_key' => $mail->conversationKey,
                 'mail_rule_id' => $sorted->ruleId,
             ]);
 
@@ -283,7 +296,51 @@ class InboxSync
             }
         }
 
+        $this->inheritProjects();
+
         return $created;
+    }
+
+    /**
+     * Antworten folgen dem Projekt ihres Gesprächsverlaufs: hat eine
+     * Nachricht des Verlaufs ein sicher erkanntes Projekt, gilt es für
+     * alle, deren Projekt noch offen oder nur vermutet ist.
+     */
+    public function inheritProjects(): void
+    {
+        $threads = InboxMessage::query()
+            ->whereNotNull('conversation_key')
+            ->whereNotNull('project_id')
+            ->whereIn('project_source', ProjectMatch::FIRM)
+            ->orderBy('received_at')
+            ->pluck('project_id', 'conversation_key');
+
+        foreach ($threads as $conversation => $projectId) {
+            InboxMessage::query()
+                ->where('conversation_key', $conversation)
+                ->where(fn ($query) => $query
+                    ->whereNull('project_id')
+                    ->orWhereNotIn('project_source', ProjectMatch::FIRM))
+                ->update(['project_id' => $projectId, 'project_source' => ProjectMatch::SOURCE_THREAD]);
+        }
+    }
+
+    /**
+     * Die Einschätzung der KI ersetzt eine bloße Vermutung – auch mit
+     * „kein Projekt". Sicher Erkanntes und von Hand Zugeordnetes bleibt.
+     *
+     * @return array{project_id?: int|null, project_source?: string|null}
+     */
+    private function projectFromAi(InboxMessage $message, CategorizedMail $result): array
+    {
+        if (in_array($message->project_source, ProjectMatch::FIRM, true)) {
+            return [];
+        }
+
+        return [
+            'project_id' => $result->projectId,
+            'project_source' => $result->projectId === null ? null : ProjectMatch::SOURCE_AI,
+        ];
     }
 
     private function accessToken(Mailbox $mailbox): string
@@ -313,7 +370,11 @@ class InboxSync
 
     private function prune(CarbonImmutable $now): void
     {
-        InboxMessage::query()->where('received_at', '<', $now->subDays(self::KEEP_DAYS))->delete();
+        // Was einem Projekt zugeordnet ist, bleibt bei der Projektakte.
+        InboxMessage::query()
+            ->whereNull('project_id')
+            ->where('received_at', '<', $now->subDays(self::KEEP_DAYS))
+            ->delete();
 
         InboxMessage::query()
             ->whereNotNull('body')

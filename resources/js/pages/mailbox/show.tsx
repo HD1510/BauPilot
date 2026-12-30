@@ -137,7 +137,7 @@ export default function MailboxShow({
                                 onClick={() =>
                                     confirmDelete(
                                         '/mailbox',
-                                        'Postfach wirklich trennen? Die abgerufenen E-Mails werden aus BauPilot entfernt – in Outlook bleibt alles, wie es ist.',
+                                        'Postfach wirklich trennen? Die abgerufenen E-Mails werden aus BauPilot entfernt, auch die den Projekten zugeordneten – in Outlook bleibt alles, wie es ist.',
                                     )
                                 }
                             >
@@ -262,8 +262,9 @@ export default function MailboxShow({
                         <li>
                             Gespeichert werden Absender, Betreff, Kategorie und
                             eine Kurzfassung bzw. der Anfang der E-Mail – für 30
-                            Tage. Die E-Mails selbst und ihre Anhänge bleiben in
-                            Outlook.
+                            Tage; was einem Projekt zugeordnet ist, bleibt beim
+                            Projekt. Die E-Mails selbst und ihre Anhänge bleiben
+                            in Outlook.
                         </li>
                         <li>
                             {useAi && aiAvailable

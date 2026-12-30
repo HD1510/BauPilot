@@ -5,6 +5,8 @@ import { confirmDelete } from '@/lib/confirm-delete';
 import { DocumentsSection } from '@/components/documents-section';
 import type { DocumentItem } from '@/components/documents-section';
 import Heading from '@/components/heading';
+import { PartnerMails } from '@/components/inbox/partner-mails';
+import type { PartnerMail } from '@/components/inbox/partner-mails';
 import { RevealForm } from '@/components/reveal-form';
 import { NotesSection } from '@/components/projects/notes-section';
 import type { NoteItem } from '@/components/projects/notes-section';
@@ -104,6 +106,8 @@ type Props = {
     canAttach: boolean;
     canViewFinancials: boolean;
     canManageInvoices: boolean;
+    // null: keine Berechtigung für den Posteingang (Rolle Baustelle).
+    mails: PartnerMail[] | null;
 };
 
 const changeOrderStatuses = [
@@ -139,6 +143,7 @@ export default function ProjectsShow({
     suppliers,
     assignableIncoming,
     assignableOutgoing,
+    mails,
 }: Props) {
     // Sprungleiste: nur Abschnitte, die diese Rolle auch sieht.
     const sections: SectionLink[] = [
@@ -173,6 +178,10 @@ export default function ProjectsShow({
             label: 'Eingangsrechnungen',
             count: incomingInvoices.length,
         });
+    }
+
+    if (mails !== null) {
+        sections.push({ id: 'emails', label: 'E-Mails', count: mails.length });
     }
 
     sections.push(
@@ -676,6 +685,18 @@ export default function ProjectsShow({
                                     </RevealForm>
                                 )}
                         </div>
+                    </>
+                )}
+
+                {mails !== null && (
+                    <>
+                        <Separator id="emails" className="scroll-mt-16" />
+                        <PartnerMails
+                            mails={mails}
+                            description="Dem Projekt zugeordnete E-Mails aus dem Firmenpostfach. Zuordnen und Ändern auf der Startseite."
+                            showSender
+                            separator={false}
+                        />
                     </>
                 )}
 

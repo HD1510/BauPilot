@@ -39,6 +39,17 @@ type Message = {
     customer: { id: number; name: string } | null;
     supplier: { id: number; name: string } | null;
     partner_source: 'address' | 'domain' | 'name' | 'manual' | null;
+    project: { id: number; title: string } | null;
+    project_source: 'thread' | 'text' | 'customer' | 'ai' | 'manual' | null;
+};
+
+// Woran das Projekt erkannt wurde.
+const projectSourceLabels: Record<string, string> = {
+    thread: 'Aus demselben Gesprächsverlauf',
+    text: 'Baustellenadresse oder Projekttitel steht in der E-Mail',
+    customer: 'Vermutet: laufendes Projekt dieses Kunden',
+    ai: 'Von der KI erkannt',
+    manual: 'Von Hand zugeordnet',
 };
 
 // Woran die Zuordnung erkannt wurde – als Hinweis an der Kennzeichnung.
@@ -618,6 +629,20 @@ function MessageRow({
                             </Link>
                         </Badge>
                     )}
+                    {message.project && (
+                        <Badge variant="outline" asChild>
+                            <Link
+                                href={`/projects/${message.project.id}`}
+                                title={
+                                    projectSourceLabels[
+                                        message.project_source ?? ''
+                                    ]
+                                }
+                            >
+                                Projekt: {message.project.title}
+                            </Link>
+                        </Badge>
+                    )}
                     {message.needs_action && !message.done && (
                         <Badge className="border-transparent bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
                             Zu tun
@@ -683,7 +708,7 @@ function MessageRow({
                         className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
                     >
                         <UserPlus className="size-3.5" />
-                        {message.customer || message.supplier
+                        {message.customer || message.supplier || message.project
                             ? 'Zuordnung ändern'
                             : 'Zuordnen'}
                     </button>

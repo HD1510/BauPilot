@@ -12,5 +12,7 @@ final readonly class CategorizedMail
         public bool $needsAction,
         // Eigene Regel der Firma, die die Kategorie bestimmt hat.
         public ?int $ruleId = null,
+        // Von der KI erkanntes laufendes Projekt.
+        public ?int $projectId = null,
     ) {}
 }

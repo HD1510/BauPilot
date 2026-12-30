@@ -5,6 +5,7 @@ import { Separator } from '@/components/ui/separator';
 
 export type PartnerMail = {
     id: number;
+    from: string | null;
     subject: string | null;
     summary: string | null;
     category: string;
@@ -17,28 +18,39 @@ function received(value: string): string {
     return new Date(value).toLocaleString('de-AT', {
         day: '2-digit',
         month: '2-digit',
+        year: '2-digit',
         hour: '2-digit',
         minute: '2-digit',
     });
 }
 
 /**
- * Die zuletzt abgerufenen E-Mails eines Kunden bzw. Lieferanten auf
- * dessen Stammdatenseite – so wie sie auf der Startseite zugeordnet sind.
+ * Die zugeordneten E-Mails eines Kunden, Lieferanten oder Projekts auf
+ * dessen Seite – so wie sie auf der Startseite zugeordnet sind.
  */
-export function PartnerMails({ mails }: { mails: PartnerMail[] }) {
+export function PartnerMails({
+    mails,
+    description = 'Zuletzt zugeordnete E-Mails aus dem Firmenpostfach',
+    showSender = false,
+    separator = true,
+}: {
+    mails: PartnerMail[];
+    description?: string;
+    showSender?: boolean;
+    separator?: boolean;
+}) {
     return (
         <>
-            <Separator />
+            {separator && <Separator />}
             <section className="flex max-w-xl flex-col gap-3">
                 <Heading
                     variant="small"
                     title="E-Mails"
-                    description="Zugeordnete E-Mails aus dem Firmenpostfach (letzte 30 Tage)"
+                    description={description}
                 />
                 {mails.length === 0 && (
                     <p className="text-sm text-muted-foreground">
-                        Keine zugeordneten E-Mails in den letzten 30 Tagen.
+                        Noch keine zugeordneten E-Mails.
                     </p>
                 )}
                 {mails.length > 0 && (
@@ -59,6 +71,11 @@ export function PartnerMails({ mails }: { mails: PartnerMail[] }) {
                                         {received(mail.received_at)}
                                     </time>
                                 </div>
+                                {showSender && mail.from && (
+                                    <p className="break-words">
+                                        von {mail.from}
+                                    </p>
+                                )}
                                 {mail.summary && (
                                     <p className="line-clamp-2 break-words text-muted-foreground">
                                         {mail.summary}

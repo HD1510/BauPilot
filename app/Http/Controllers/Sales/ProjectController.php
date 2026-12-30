@@ -16,6 +16,7 @@ use App\Models\ProjectNote;
 use App\Models\Supplier;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\Inbox\PartnerMails;
 use App\Support\Invoicing\OpenItemsQuery;
 use App\Support\Projects\ProjectFigures;
 use App\Support\Tenancy\CompanyContext;
@@ -187,6 +188,8 @@ class ProjectController extends Controller
                     'author' => $note->author?->name,
                     'created_at' => $note->created_at?->toIso8601String(),
                 ]),
+            // E-Mails aus dem Firmenpostfach – null für die Rolle Baustelle.
+            'mails' => app(PartnerMails::class)->for($project),
             'members' => $this->userOptions(),
             'suppliers' => $financials ? $this->supplierOptions() : [],
             // Noch keinem Projekt zugeordnete Rechnungen — nur für

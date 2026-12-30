@@ -24,6 +24,8 @@ final readonly class IncomingMail
         public bool $hasAttachments,
         public ?string $webLink,
         public CarbonImmutable $receivedAt,
+        // Gesprächsverlauf laut Postfach (Antworten teilen ihn sich).
+        public ?string $conversationKey = null,
     ) {}
 
     /**
@@ -61,6 +63,7 @@ final readonly class IncomingMail
             hasAttachments: (bool) ($item['hasAttachments'] ?? false),
             webLink: self::text($item['webLink'] ?? null) ?: null,
             receivedAt: $receivedAt,
+            conversationKey: self::text($item['conversationId'] ?? null) === '' ? null : sha1(self::text($item['conversationId'] ?? null)),
         );
     }
 

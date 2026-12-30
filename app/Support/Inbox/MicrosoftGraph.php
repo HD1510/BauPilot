@@ -49,7 +49,7 @@ class MicrosoftGraph
         $owner = $sharedAddress === null ? 'me' : 'users/'.rawurlencode($sharedAddress);
         $url = self::BASE."/{$owner}/mailFolders/inbox/messages";
         $query = [
-            '$select' => 'id,internetMessageId,subject,bodyPreview,body,from,receivedDateTime,hasAttachments,webLink',
+            '$select' => 'id,internetMessageId,conversationId,subject,bodyPreview,body,from,receivedDateTime,hasAttachments,webLink',
             '$filter' => 'receivedDateTime ge '.$since->utc()->format('Y-m-d\TH:i:s\Z'),
             '$orderby' => 'receivedDateTime desc',
             '$top' => (string) min(self::PAGE_SIZE, $limit),

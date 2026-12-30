@@ -8,6 +8,7 @@ use App\Jobs\SortInboxMessages;
 use App\Models\Customer;
 use App\Models\InboxMessage;
 use App\Models\Mailbox;
+use App\Models\Project;
 use App\Models\Supplier;
 use App\Support\Inbox\InboxSync;
 use App\Support\Inbox\MailboxException;
@@ -62,7 +63,8 @@ class InboxController extends Controller
             'category' => ['sometimes', Rule::enum(MailCategory::class)],
             // „customer:12" / „supplier:5" oder null zum Lösen.
             'partner' => ['sometimes', 'nullable', 'string', 'regex:/^(customer|supplier):\d+$/'],
-        ], [], ['category' => 'Kategorie', 'partner' => 'Zuordnung']);
+            'project' => ['sometimes', 'nullable', 'integer'],
+        ], [], ['category' => 'Kategorie', 'partner' => 'Zuordnung', 'project' => 'Projekt']);
 
         if (array_key_exists('done', $validated)) {
             $done = (bool) $validated['done'];
@@ -79,6 +81,10 @@ class InboxController extends Controller
         }
 
         $message->save();
+
+        if (array_key_exists('project', $validated)) {
+            return $this->updateProject($message, $validated['project'], $assigner);
+        }
 
         if (! array_key_exists('partner', $validated)) {
             return back();
@@ -108,6 +114,30 @@ class InboxController extends Controller
             $others === 0 => ' Künftige E-Mails dieses Absenders werden automatisch zugeordnet.',
             $others === 1 => ' 1 weitere E-Mail dieses Absenders wurde mit zugeordnet.',
             default => " {$others} weitere E-Mails dieses Absenders wurden mit zugeordnet.",
+        });
+    }
+
+    private function updateProject(InboxMessage $message, ?int $projectId, PartnerAssigner $assigner): RedirectResponse
+    {
+        if ($projectId === null) {
+            $assigner->clearProject($message);
+
+            return back()->with('success', 'Projekt-Zuordnung gelöst.');
+        }
+
+        // Über den Mandanten-Scope: Projekte fremder Firmen gibt es hier nicht.
+        $project = Project::query()->find($projectId);
+
+        if ($project === null) {
+            return back()->withErrors(['project' => 'Dieses Projekt gibt es nicht (mehr).']);
+        }
+
+        $others = $assigner->assignProject($message, $project);
+
+        return back()->with('success', "Dem Projekt „{$project->title}“ zugeordnet.".match (true) {
+            $others === 0 => '',
+            $others === 1 => ' 1 weitere E-Mail aus demselben Verlauf wurde mit zugeordnet.',
+            default => " {$others} weitere E-Mails aus demselben Verlauf wurden mit zugeordnet.",
         });
     }
 

@@ -5,6 +5,7 @@ namespace App\Support\Inbox;
 use App\Models\Customer;
 use App\Models\InboxMessage;
 use App\Models\MailPartnerLink;
+use App\Models\Project;
 use App\Models\Supplier;
 
 /**
@@ -41,6 +42,51 @@ class PartnerAssigner
                 ->where('partner_source', '!=', PartnerMatch::SOURCE_MANUAL)
                 ->orWhereNull('partner_source'))
             ->update([...$ids, 'partner_source' => PartnerMatch::SOURCE_ADDRESS]);
+    }
+
+    /**
+     * Projekt von Hand setzen – der ganze Gesprächsverlauf folgt, und
+     * spätere Antworten darin ebenso.
+     *
+     * @return int Anzahl weiterer E-Mails des Verlaufs, die mit zugeordnet wurden
+     */
+    public function assignProject(InboxMessage $message, Project $project): int
+    {
+        $message->update(['project_id' => $project->id, 'project_source' => ProjectMatch::SOURCE_MANUAL]);
+
+        if ($message->conversation_key === null) {
+            return 0;
+        }
+
+        return InboxMessage::query()
+            ->where('conversation_key', $message->conversation_key)
+            ->whereKeyNot($message->id)
+            ->where(fn ($query) => $query
+                ->where('project_source', '!=', ProjectMatch::SOURCE_MANUAL)
+                ->orWhereNull('project_source'))
+            ->update(['project_id' => $project->id, 'project_source' => ProjectMatch::SOURCE_THREAD]);
+    }
+
+    /**
+     * Projekt lösen – für die E-Mail und alle des Verlaufs, die ihr
+     * Projekt nur über den Verlauf bekommen haben.
+     */
+    public function clearProject(InboxMessage $message): void
+    {
+        $projectId = $message->project_id;
+        $cleared = ['project_id' => null, 'project_source' => null];
+
+        $message->update($cleared);
+
+        if ($projectId === null || $message->conversation_key === null) {
+            return;
+        }
+
+        InboxMessage::query()
+            ->where('conversation_key', $message->conversation_key)
+            ->where('project_id', $projectId)
+            ->where('project_source', ProjectMatch::SOURCE_THREAD)
+            ->update($cleared);
     }
 
     /**

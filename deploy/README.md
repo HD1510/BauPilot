@@ -180,7 +180,14 @@ E-Mails werden Kunden und Lieferanten automatisch zugeordnet: über die
 E-Mail-Adressen in den Stammdaten (Kunde, Ansprechpersonen, Lieferant),
 über die Firmen-Domain und über den Absendernamen. Was nicht erkannt
 wird, ordnet man auf der Startseite von Hand zu – BauPilot merkt sich
-den Absender für die Zukunft. Nach „Jetzt abrufen" sortiert der Queue-Worker
+den Absender für die Zukunft.
+
+Ebenso werden E-Mails dem laufenden Projekt zugeordnet: über die
+Baustellenadresse oder den Projekttitel im Text, über den
+Gesprächsverlauf (Antworten folgen der ersten Nachricht), über das
+laufende Projekt des Kunden und – mit KI – über deren Einschätzung.
+Projekt-E-Mails erscheinen auf der Projektseite und bleiben dort über
+die 30 Tage hinaus erhalten. Nach „Jetzt abrufen" sortiert der Queue-Worker
 im Hintergrund nach – läuft er nicht, holt es der nächste Morgenabruf
 nach.
 

@@ -37,10 +37,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $customer_id
  * @property int|null $supplier_id
  * @property string|null $partner_source
+ * @property int|null $project_id
+ * @property string|null $project_source
+ * @property string|null $conversation_key
  * @property int|null $mail_rule_id
  * @property CarbonImmutable|null $created_at
  */
-#[Fillable(['message_key', 'from_name', 'from_email', 'subject', 'preview', 'body', 'summary', 'category', 'sorted_by', 'needs_action', 'has_attachments', 'web_link', 'received_at', 'done_at', 'done_by', 'customer_id', 'supplier_id', 'partner_source', 'mail_rule_id'])]
+#[Fillable(['message_key', 'from_name', 'from_email', 'subject', 'preview', 'body', 'summary', 'category', 'sorted_by', 'needs_action', 'has_attachments', 'web_link', 'received_at', 'done_at', 'done_by', 'customer_id', 'supplier_id', 'partner_source', 'project_id', 'project_source', 'conversation_key', 'mail_rule_id'])]
 #[Hidden(['body'])]
 class InboxMessage extends Model
 {
@@ -68,6 +71,12 @@ class InboxMessage extends Model
     public function mailRule(): BelongsTo
     {
         return $this->belongsTo(MailRule::class);
+    }
+
+    /** @return BelongsTo<Project, $this> */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
     }
 
     /** @return BelongsTo<Supplier, $this> */

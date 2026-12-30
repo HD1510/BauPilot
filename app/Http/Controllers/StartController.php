@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Enums\CompanyRole;
 use App\Enums\MailCategory;
+use App\Enums\ProjectStatus;
 use App\Models\Customer;
 use App\Models\InboxMessage;
 use App\Models\Mailbox;
+use App\Models\Project;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Support\Inbox\InboxSync;
@@ -32,11 +34,29 @@ class StartController extends Controller
     private const SORTING_HINT_MINUTES = 10;
 
     /**
-     * @return list<array{key: string, kind: string, name: string}>
+     * Auswahl für „Zuordnen": Projekte (laufende zuerst), Kunden, Lieferanten.
+     *
+     * @return list<array{key: string, kind: string, name: string, detail?: string|null, customer_id?: int}>
      */
     private function partnerOptions(): array
     {
         $options = [];
+
+        $projects = Project::query()
+            ->with(['customer' => fn ($query) => $query->withTrashed()->select(['id', 'name'])])
+            ->orderByRaw('CASE WHEN status = ? THEN 1 ELSE 0 END', [ProjectStatus::Done->value])
+            ->orderBy('title')
+            ->get(['id', 'title', 'customer_id', 'status']);
+
+        foreach ($projects as $project) {
+            $options[] = [
+                'key' => 'project:'.$project->id,
+                'kind' => 'project',
+                'name' => $project->title,
+                'detail' => trim(($project->customer->name ?? '').($project->status === ProjectStatus::Done ? ' · abgeschlossen' : '')),
+                'customer_id' => $project->customer_id,
+            ];
+        }
 
         foreach (Customer::query()->orderBy('name')->get(['id', 'name']) as $customer) {
             $options[] = ['key' => PartnerMatch::KIND_CUSTOMER.':'.$customer->id, 'kind' => PartnerMatch::KIND_CUSTOMER, 'name' => $customer->name];
@@ -66,7 +86,7 @@ class StartController extends Controller
         $doneSince = Date::now()->subDays(self::DONE_VISIBLE_DAYS);
 
         $messages = InboxMessage::query()
-            ->with(['customer:id,name', 'supplier:id,name'])
+            ->with(['customer:id,name', 'supplier:id,name', 'project:id,title'])
             ->where(function ($query) use ($showDone, $doneSince): void {
                 $query->whereNull('done_at');
 
@@ -120,6 +140,11 @@ class StartController extends Controller
                     'name' => $message->supplier->name,
                 ],
                 'partner_source' => $message->partner_source,
+                'project' => $message->project === null ? null : [
+                    'id' => $message->project->id,
+                    'title' => $message->project->title,
+                ],
+                'project_source' => $message->project_source,
             ]),
             // Auswahlliste fürs Zuordnen von Hand – erst beim Öffnen des Dialogs geladen.
             'partners' => Inertia::optional(fn (): array => $this->partnerOptions()),
