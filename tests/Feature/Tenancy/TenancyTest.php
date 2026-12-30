@@ -135,7 +135,7 @@ test('firmenwechsel ist nur mit company_user-eintrag möglich', function () {
 
     $this->actingAs($user)
         ->post("/companies/{$this->companyA->id}/switch")
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('start'));
 
     expect(session('active_company_id'))->toBe($this->companyA->id);
 });

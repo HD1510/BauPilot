@@ -3,7 +3,7 @@
     "short_name": "BauPilot",
     "description": "Büro und Baustelle in einer Anwendung: Angebote, Projekte, Rechnungen, Fristen.",
     "lang": "de",
-    "start_url": "/dashboard",
+    "start_url": "/start",
     "scope": "/",
     "display": "standalone",
     "background_color": "#ffffff",

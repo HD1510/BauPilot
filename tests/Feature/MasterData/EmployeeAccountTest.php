@@ -36,7 +36,7 @@ test('admin legt ein konto mit benutzername am mitarbeiter an', function () {
     // Anmeldung mit Benutzername (Feld heißt technisch weiterhin email).
     auth()->logout();
     $this->post('/login', ['email' => 'Max.Polier', 'password' => 'baustelle123'])
-        ->assertRedirect('/dashboard');
+        ->assertRedirect('/start');
 });
 
 test('mitarbeiter und konto entstehen in einem schritt', function () {
@@ -108,7 +108,7 @@ test('anmeldung mit e-mail-adresse funktioniert weiterhin', function () {
     auth()->logout();
 
     $this->post('/login', ['email' => $user->email, 'password' => 'password'])
-        ->assertRedirect('/dashboard');
+        ->assertRedirect('/start');
 });
 
 test('vergebener benutzername, kurzes passwort und doppeltes konto werden abgelehnt', function () {
@@ -167,5 +167,5 @@ test('admin setzt ein neues startpasswort', function () {
 
     auth()->logout();
     $this->post('/login', ['email' => 'max.polier', 'password' => 'neues-passwort9'])
-        ->assertRedirect('/dashboard');
+        ->assertRedirect('/start');
 });

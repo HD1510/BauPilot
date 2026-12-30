@@ -15,6 +15,7 @@ import {
     FileText,
     FolderKanban,
     HardHat,
+    House,
     LayoutGrid,
     Package,
     SquareCheckBig,
@@ -38,6 +39,13 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
+
+// Büro und Admin beginnen mit der Startseite (E-Mail-Überblick).
+const startNavItem: NavItem = {
+    title: 'Startseite',
+    href: '/start',
+    icon: House,
+};
 
 const mainNavItems: NavItem[] = [
     {
@@ -112,6 +120,7 @@ const invoiceNavItems: NavItem[] = [
 
 export function AppSidebar() {
     const { tenancy } = usePage().props;
+    const office = tenancy.role === 'admin' || tenancy.role === 'office';
     const contentRef = useRef<HTMLDivElement>(null);
     const [moreBelow, setMoreBelow] = useState(false);
 
@@ -151,7 +160,10 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
+                            <Link
+                                href={office ? '/start' : dashboard()}
+                                prefetch
+                            >
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>
@@ -170,7 +182,9 @@ export function AppSidebar() {
                                       ? { ...item, title: 'Mein Tag' }
                                       : item,
                               )
-                            : mainNavItems
+                            : office
+                              ? [startNavItem, ...mainNavItems]
+                              : mainNavItems
                     }
                     label="Übersicht"
                 />

@@ -21,7 +21,8 @@ Web-Benutzers (Forge/Ploi richten das über ihre Scheduler-Funktion ein):
 * * * * * cd /var/www/baupilot && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Er verschickt den täglichen Digest (06:00 Europe/Vienna) und schreibt
+Er ruft um 05:30 die verbundenen Firmenpostfächer ab (Startseite),
+verschickt den täglichen Digest (06:00 Europe/Vienna) und schreibt
 minütlich den Heartbeat für die Betriebsüberwachung.
 
 ## Betriebsüberwachung
@@ -118,6 +119,62 @@ age --decrypt -i baupilot-backup-key.txt dokumente-2026-11-19_0300.tar.gz.age \
 
 Einmal im Monat testweise zurückspielen — ein Backup, das nie
 zurückgelesen wurde, ist nur eine Hoffnung.
+
+## Firmenpostfach (Microsoft 365) für die Startseite
+
+Die Startseite zeigt jeden Morgen die neuen E-Mails des Firmenpostfachs,
+sortiert und zusammengefasst. Dafür muss BauPilot **einmalig** bei
+Microsoft als App eingetragen werden. Das macht ein Administrator des
+Microsoft-365-Kontos; es kostet nichts.
+
+### 1. App bei Microsoft eintragen
+
+1. <https://entra.microsoft.com> öffnen und mit dem Administrator-Konto
+   anmelden → **Identität → Anwendungen → App-Registrierungen → Neue
+   Registrierung**.
+2. Name: `BauPilot`. Unterstützte Kontotypen: **Nur Konten in diesem
+   Organisationsverzeichnis**.
+3. Umleitungs-URI: Plattform **Web**, Adresse
+   `https://<ihre-domain>/mailbox/callback` (die genaue Adresse zeigt
+   BauPilot unter Startseite → Zahnrad „Postfach verwalten" an).
+   → **Registrieren**.
+4. Auf der Übersichtsseite zwei Werte notieren: **Anwendungs-ID
+   (Client)** und **Verzeichnis-ID (Mandant)**.
+5. **Zertifikate & Geheimnisse → Neuer geheimer Clientschlüssel** →
+   Gültigkeit 24 Monate → den angezeigten **Wert** sofort kopieren (er
+   wird nur einmal angezeigt). Ablaufdatum im Kalender vormerken.
+6. **API-Berechtigungen → Berechtigung hinzufügen → Microsoft Graph →
+   Delegierte Berechtigungen**: `Mail.Read`, `offline_access`,
+   `User.Read` (und `Mail.Read.Shared`, falls die Firmenadresse ein
+   geteiltes Postfach ist). BauPilot liest nur – Senden, Verschieben und
+   Löschen sind nicht freigegeben.
+
+### 2. Werte am Server hinterlegen
+
+In der `.env` (Forge: Site → Environment), danach neu deployen bzw.
+`php artisan config:cache`:
+
+```dotenv
+MICROSOFT_CLIENT_ID=<Anwendungs-ID (Client)>
+MICROSOFT_CLIENT_SECRET=<Wert des geheimen Clientschlüssels>
+MICROSOFT_TENANT=<Verzeichnis-ID (Mandant)>
+```
+
+### 3. Postfach verbinden
+
+In BauPilot als Administrator: **Startseite → „Postfach verbinden"** →
+bei Microsoft mit dem Firmenkonto anmelden und zustimmen. Der erste
+Abruf läuft sofort; danach jeden Morgen um 05:30 (Scheduler, siehe
+oben). Von Hand: `php artisan baupilot:fetch-mail`.
+
+Die KI-Sortierung braucht den `ANTHROPIC_API_KEY`; ohne ihn wird nach
+Stichwörtern sortiert. Nach „Jetzt abrufen" sortiert der Queue-Worker
+im Hintergrund nach – läuft er nicht, holt es der nächste Morgenabruf
+nach.
+
+Läuft der Client-Schlüssel ab, meldet die Startseite den fehlgeschlagenen
+Abruf: neuen Schlüssel anlegen (Schritt 5), `MICROSOFT_CLIENT_SECRET`
+ersetzen – das Postfach muss nicht neu verbunden werden.
 
 ## E-Mail-Versand prüfen
 

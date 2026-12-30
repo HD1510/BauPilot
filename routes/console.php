@@ -10,6 +10,13 @@ Schedule::command('baupilot:daily-digest')
     ->dailyAt('06:00')
     ->timezone('Europe/Vienna');
 
+// Firmenpostfächer abrufen und sortieren, bevor das Büro beginnt – die
+// Startseite ist dann beim ersten Blick fertig.
+Schedule::command('baupilot:fetch-mail')
+    ->dailyAt('05:30')
+    ->timezone('Europe/Vienna')
+    ->withoutOverlapping();
+
 // Heartbeat für den Health-Endpunkt (Abschnitt 10): fällt der Cron aus,
 // altert dieser Zeitstempel und /up/details meldet 503.
 Schedule::call(function (): void {

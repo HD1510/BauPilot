@@ -3,7 +3,10 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\Inbox\InboxController;
+use App\Http\Controllers\Inbox\MailboxController;
 use App\Http\Controllers\NotificationSettingController;
+use App\Http\Controllers\StartController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -16,6 +19,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('deadlines', DeadlineController::class)->name('deadlines.index');
     Route::patch('settings/notifications', [NotificationSettingController::class, 'update'])->name('notifications.update');
+
+    // Startseite (Büro/Admin) mit dem sortierten Posteingang
+    Route::get('start', StartController::class)->name('start');
+    Route::post('inbox/sync', [InboxController::class, 'sync'])->middleware('throttle:10,1')->name('inbox.sync');
+    Route::post('inbox/done', [InboxController::class, 'doneAll'])->name('inbox.done-all');
+    Route::patch('inbox/{message}', [InboxController::class, 'update'])->name('inbox.update');
+
+    // Firmenpostfach (Microsoft 365) verbinden – nur admin
+    Route::get('mailbox', [MailboxController::class, 'show'])->name('mailbox.show');
+    Route::post('mailbox/connect', [MailboxController::class, 'connect'])->name('mailbox.connect');
+    Route::get('mailbox/callback', [MailboxController::class, 'callback'])->name('mailbox.callback');
+    Route::delete('mailbox', [MailboxController::class, 'destroy'])->name('mailbox.destroy');
 });
 
 require __DIR__.'/settings.php';

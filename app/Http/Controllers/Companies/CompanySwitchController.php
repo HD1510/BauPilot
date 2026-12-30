@@ -21,6 +21,6 @@ class CompanySwitchController extends Controller
 
         $request->session()->put(SetActiveCompany::SESSION_KEY, $company->id);
 
-        return redirect()->route('dashboard');
+        return redirect()->route('start');
     }
 }
